@@ -2907,6 +2907,17 @@ class test_create_request_class(RequestCase):
         assert request['_time_limits'] == (8, 5)
         assert '_time_limits' not in job.request_dict
 
+    def test_execute_using_pool_uses_the_time_limits_set_at_run_time(self):
+        # The time_limit remote control command sets the limits of the task
+        # after the worker created its request class.
+        self.task.time_limit = self.task.soft_time_limit = None
+        job = self.zRequest(id=uuid(), revoked_tasks=set(),
+                            ref=Mock(name='weakref.ref'))
+        self.task.time_limit, self.task.soft_time_limit = 20, 10
+        job.execute_using_pool(self.pool)
+        kwargs = self.pool.apply_async.call_args[1]
+        assert (kwargs['timeout'], kwargs['soft_timeout']) == (20, 10)
+
     def test_execute_using_pool__revoked(self):
         tid = uuid()
         job = self.zRequest(id=tid, revoked_tasks={tid})
